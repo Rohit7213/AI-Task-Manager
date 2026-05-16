@@ -4,7 +4,7 @@ export default function Dashboard() {
   const [tasks, setTasks] = useState([]);
 
   useEffect(() => {
-    fetch('http://localhost:8000/tasks', {
+    fetch('/api/tasks', {
       headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
     })
       .then(res => {

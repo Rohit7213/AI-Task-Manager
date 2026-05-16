@@ -19,9 +19,9 @@ export default function Tasks() {
   const fetchData = async () => {
     try {
       const [projRes, taskRes, userRes] = await Promise.all([
-        fetch('http://localhost:8000/projects', { headers }),
-        fetch('http://localhost:8000/tasks', { headers }),
-        fetch('http://localhost:8000/users', { headers })
+        fetch('/api/projects', { headers }),
+        fetch('/api/tasks', { headers }),
+        fetch('/api/users', { headers })
       ]);
       
       if (projRes.status === 401 || taskRes.status === 401 || userRes.status === 401) {
@@ -44,7 +44,7 @@ export default function Tasks() {
 
   const handleCreateProject = async (e) => {
     e.preventDefault();
-    await fetch('http://localhost:8000/projects', {
+    await fetch('/api/projects', {
       method: 'POST',
       headers,
       body: JSON.stringify({ name: newProjectName })
@@ -58,7 +58,7 @@ export default function Tasks() {
     if (!newTask.description) return alert("Please enter a description first.");
     setAiLoading(true);
     try {
-      const res = await fetch('http://localhost:8000/ai-task', {
+      const res = await fetch('/api/ai-task', {
         method: 'POST',
         headers,
         body: JSON.stringify({ description: newTask.description })
@@ -77,7 +77,7 @@ export default function Tasks() {
     const payload = { ...newTask };
     if (!payload.assignee_id) delete payload.assignee_id;
     
-    await fetch('http://localhost:8000/tasks', {
+    await fetch('/api/tasks', {
       method: 'POST',
       headers,
       body: JSON.stringify(payload)
@@ -88,7 +88,7 @@ export default function Tasks() {
 
   const toggleTaskStatus = async (task) => {
     const newStatus = task.status === 'pending' ? 'done' : 'pending';
-    await fetch(`http://localhost:8000/tasks/${task.id}`, {
+    await fetch(`/api/tasks/${task.id}`, {
       method: 'PUT',
       headers,
       body: JSON.stringify({ status: newStatus })

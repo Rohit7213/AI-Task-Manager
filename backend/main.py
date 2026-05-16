@@ -1,4 +1,7 @@
+import os
 from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from passlib.context import CryptContext
@@ -30,7 +33,7 @@ SECRET_KEY = "supersecretkey" # In production, use env var
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/login")
 
 def get_db():
     db = database.SessionLocal()
@@ -69,7 +72,7 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = De
         raise credentials_exception
     return user
 
-@app.post("/signup", response_model=schemas.UserResponse)
+@app.post("/api/signup", response_model=schemas.UserResponse)
 def signup(user: schemas.UserCreate, db: Session = Depends(get_db)):
     db_user = db.query(models.User).filter(models.User.email == user.email).first()
     if db_user:
@@ -81,7 +84,7 @@ def signup(user: schemas.UserCreate, db: Session = Depends(get_db)):
     db.refresh(new_user)
     return new_user
 
-@app.post("/login", response_model=schemas.Token)
+@app.post("/api/login", response_model=schemas.Token)
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.email == form_data.username).first()
     if not user or not verify_password(form_data.password, user.hashed_password):
@@ -93,7 +96,7 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     access_token = create_access_token(data={"sub": user.email})
     return {"access_token": access_token, "token_type": "bearer"}
 
-@app.post("/projects", response_model=schemas.ProjectResponse)
+@app.post("/api/projects", response_model=schemas.ProjectResponse)
 def create_project(project: schemas.ProjectCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     new_project = models.Project(name=project.name, owner_id=current_user.id)
     db.add(new_project)
@@ -101,12 +104,12 @@ def create_project(project: schemas.ProjectCreate, db: Session = Depends(get_db)
     db.refresh(new_project)
     return new_project
 
-@app.get("/projects", response_model=List[schemas.ProjectResponse])
+@app.get("/api/projects", response_model=List[schemas.ProjectResponse])
 def get_projects(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     projects = db.query(models.Project).filter(models.Project.owner_id == current_user.id).all()
     return projects
 
-@app.post("/tasks", response_model=schemas.TaskResponse)
+@app.post("/api/tasks", response_model=schemas.TaskResponse)
 def create_task(task: schemas.TaskCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     project = db.query(models.Project).filter(models.Project.id == task.project_id, models.Project.owner_id == current_user.id).first()
     if not project:
@@ -121,12 +124,12 @@ def create_task(task: schemas.TaskCreate, db: Session = Depends(get_db), current
     db.refresh(new_task)
     return new_task
 
-@app.get("/tasks", response_model=List[schemas.TaskResponse])
+@app.get("/api/tasks", response_model=List[schemas.TaskResponse])
 def get_tasks(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     tasks = db.query(models.Task).join(models.Project).filter(models.Project.owner_id == current_user.id).all()
     return tasks
 
-@app.put("/tasks/{task_id}", response_model=schemas.TaskResponse)
+@app.put("/api/tasks/{task_id}", response_model=schemas.TaskResponse)
 def update_task(task_id: int, task_update: schemas.TaskUpdate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     task = db.query(models.Task).filter(models.Task.id == task_id).first()
     if not task:
@@ -137,7 +140,7 @@ def update_task(task_id: int, task_update: schemas.TaskUpdate, db: Session = Dep
     db.refresh(task)
     return task
 
-@app.post("/ai-task", response_model=schemas.AITaskResponse)
+@app.post("/api/ai-task", response_model=schemas.AITaskResponse)
 def ai_task(request: schemas.AITaskRequest, current_user: models.User = Depends(get_current_user)):
     desc = request.description
     
@@ -151,7 +154,25 @@ def ai_task(request: schemas.AITaskRequest, current_user: models.User = Depends(
         description=improved_description
     )
 
-@app.get("/users", response_model=List[schemas.UserResponse])
+@app.get("/api/users", response_model=List[schemas.UserResponse])
 def get_users(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     users = db.query(models.User).all()
     return users
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+FRONTEND_DIST = os.path.join(os.path.dirname(BASE_DIR), "frontend", "dist")
+
+if os.path.isdir(os.path.join(FRONTEND_DIST, "assets")):
+    app.mount("/assets", StaticFiles(directory=os.path.join(FRONTEND_DIST, "assets")), name="assets")
+
+@app.get("/{full_path:path}")
+async def serve_spa(full_path: str):
+    file_path = os.path.join(FRONTEND_DIST, full_path)
+    if os.path.isfile(file_path):
+        return FileResponse(file_path)
+    
+    index_path = os.path.join(FRONTEND_DIST, "index.html")
+    if os.path.isfile(index_path):
+        return FileResponse(index_path)
+    
+    return {"message": "Frontend is not built. Run 'npm run build' in the frontend directory."}

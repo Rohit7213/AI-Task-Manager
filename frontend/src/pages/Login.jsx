@@ -12,7 +12,7 @@ export default function Login() {
     
     try {
       if (isSignup) {
-        const res = await fetch('http://localhost:8000/signup', {
+        const res = await fetch('/api/signup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(formData)
@@ -26,7 +26,7 @@ export default function Login() {
         formParams.append('username', formData.email);
         formParams.append('password', formData.password);
         
-        const res = await fetch('http://localhost:8000/login', {
+        const res = await fetch('/api/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: formParams
